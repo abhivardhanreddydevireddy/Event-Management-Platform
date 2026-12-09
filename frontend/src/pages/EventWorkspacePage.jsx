@@ -27,13 +27,20 @@ const TABS = [
   { id: 'participants', label: '5. Participants & Stats' },
 ];
 
+const NEXT_TAB = {
+  details: 'landing',
+  landing: 'form',
+  form: 'tickets',
+  tickets: 'participants',
+};
+
 export default function EventWorkspacePage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab') || 'details';
+  const tabParam = searchParams.get('tab');
+  const activeTab = TABS.some((t) => t.id === tabParam) ? tabParam : 'details';
 
-  const [activeTab, setActiveTab] = useState(initialTab);
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [acting, setActing] = useState(false);
@@ -52,8 +59,16 @@ export default function EventWorkspacePage() {
   }, [id, navigate]);
 
   const switchTab = (tabId) => {
-    setActiveTab(tabId);
     setSearchParams({ tab: tabId });
+  };
+
+  const handleStepSaved = (updatedEvent, currentTabId) => {
+    setEvent(updatedEvent);
+    const nextTab = NEXT_TAB[currentTabId];
+    if (nextTab) {
+      setSearchParams({ tab: nextTab });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const runAction = async (endpoint, successMsg) => {
@@ -224,20 +239,29 @@ export default function EventWorkspacePage() {
         <EventDetailsForm
           initialData={event}
           mode="edit"
-          onSaved={(updated) => setEvent(updated)}
+          onSaved={(updated) => handleStepSaved(updated, 'details')}
         />
       )}
 
       {activeTab === 'landing' && (
-        <LandingPageBuilder event={event} onEventUpdated={setEvent} />
+        <LandingPageBuilder
+          event={event}
+          onEventUpdated={(updated) => handleStepSaved(updated, 'landing')}
+        />
       )}
 
       {activeTab === 'form' && (
-        <FormBuilder event={event} onEventUpdated={setEvent} />
+        <FormBuilder
+          event={event}
+          onEventUpdated={(updated) => handleStepSaved(updated, 'form')}
+        />
       )}
 
       {activeTab === 'tickets' && (
-        <TicketManager event={event} onEventUpdated={setEvent} />
+        <TicketManager
+          event={event}
+          onEventUpdated={(updated) => handleStepSaved(updated, 'tickets')}
+        />
       )}
 
       {activeTab === 'participants' && <RegistrationsTab event={event} />}
