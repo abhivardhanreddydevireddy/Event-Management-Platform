@@ -16,6 +16,10 @@ services:
         value: admin@eventcraft.com
       - key: ADMIN_PASSWORD
         value: AdminPass@123
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        value: onboarding@resend.dev
 
 databases:
   - name: eventcraft-db

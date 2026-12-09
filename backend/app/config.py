@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     SMTP_FROM_EMAIL: str = "noreply@eventcraft.com"
     SMTP_FROM_NAME: str = "EventCraft Platform"
 
+    RESEND_API_KEY: str = ""
+    RESEND_FROM_EMAIL: str = "onboarding@resend.dev"
+
     UPLOAD_DIR: Path = BASE_DIR / "uploads"
 
     model_config = SettingsConfigDict(

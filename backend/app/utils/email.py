@@ -2,6 +2,8 @@ import logging
 import smtplib
 from email.message import EmailMessage
 
+import httpx
+
 from app.config import settings
 
 
@@ -20,9 +22,9 @@ def send_registration_confirmation_email(
     organization_name: str,
 ) -> bool:
     """
-    Sends a registration confirmation email using SMTP settings from .env.
-    When SMTP_HOST is not configured (e.g., local dev without sandbox credentials),
-    logs the confirmation email cleanly and returns False without failing registration.
+    Sends a registration confirmation email via Resend HTTPS API (when RESEND_API_KEY is set)
+    or SMTP settings from .env. When neither is configured, logs the confirmation email
+    cleanly and returns False without failing registration.
     """
     subject = f"Registration Confirmed: {event_title} ({registration_code})"
     plain_body = (
@@ -49,6 +51,36 @@ def send_registration_confirmation_email(
       <p style="font-size: 13px; color: #64748b; margin: 0;">Keep this Registration ID for event check-in.</p>
     </div>
     """
+
+    if settings.RESEND_API_KEY:
+        try:
+            resp = httpx.post(
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {settings.RESEND_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "from": f"{settings.SMTP_FROM_NAME} <{settings.RESEND_FROM_EMAIL}>",
+                    "to": [to_email],
+                    "subject": subject,
+                    "html": html_body,
+                    "text": plain_body,
+                },
+                timeout=10.0,
+            )
+            if 200 <= resp.status_code < 300:
+                return True
+            logger.warning(
+                "Resend API returned %s when emailing %s: %s",
+                resp.status_code,
+                to_email,
+                resp.text,
+            )
+            return False
+        except Exception as exc:
+            logger.warning("Failed to send Resend confirmation email to %s: %s", to_email, exc)
+            return False
 
     if not settings.SMTP_HOST:
         logger.info(

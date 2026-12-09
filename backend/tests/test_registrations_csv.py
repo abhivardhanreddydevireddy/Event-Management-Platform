@@ -116,3 +116,46 @@ def test_dynamic_form_validation_search_and_csv_export(client):
     assert "Registration ID,Ticket Category,Registered At,Full Name,Email,Phone,Age,Track" in csv_text
     assert "Neha Kapoor" in csv_text
     assert "Backend" in csv_text
+
+
+def test_resend_confirmation_email_delivery(client, monkeypatch):
+    from app.config import settings
+    from app.utils import email as email_utils
+
+    captured = {}
+
+    class DummyResponse:
+        status_code = 200
+        text = '{"id": "email_123"}'
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        captured["url"] = url
+        captured["headers"] = headers
+        captured["json"] = json
+        return DummyResponse()
+
+    monkeypatch.setattr(settings, "RESEND_API_KEY", "re_test_key")
+    monkeypatch.setattr(settings, "RESEND_FROM_EMAIL", "onboarding@resend.dev")
+    monkeypatch.setattr(email_utils.httpx, "post", fake_post)
+
+    token, _ = signup_org(client, "Email Org", "emailorg@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+    ev = create_sample_event(client, token, "Mail Summit")
+    assert client.post(f"/api/events/{ev['id']}/publish", headers=headers).status_code == 200
+
+    res = client.post(
+        f"/api/public/events/{ev['slug']}/register",
+        json={
+            "ticket_category_id": ev["ticket_categories"][0]["id"],
+            "answers": {
+                "full_name": "Aarav Mehta",
+                "email": "aarav@example.com",
+                "phone": "+91 9876543210",
+            },
+        },
+    )
+    assert res.status_code == 201
+    assert res.json()["email_sent"] is True
+    assert captured["url"] == "https://api.resend.com/emails"
+    assert captured["json"]["to"] == ["aarav@example.com"]
+    assert "Mail Summit" in captured["json"]["subject"]
