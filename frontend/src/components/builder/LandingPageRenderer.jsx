@@ -452,7 +452,7 @@ export default function LandingPageRenderer({
 
           {registrationSlot && (
             <div className="lg:col-span-5">
-              <div className="sticky top-20">{registrationSlot}</div>
+              <div className="sticky top-6">{registrationSlot}</div>
             </div>
           )}
         </div>

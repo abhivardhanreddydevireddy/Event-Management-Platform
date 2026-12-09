@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { Calendar, CheckCircle2, Clock, Download, MapPin, Printer } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { api, extractErrorMessage } from '../api/client';
@@ -47,11 +47,9 @@ export default function PublicEventPage() {
         <div className="card p-8 space-y-3">
           <h1 className="text-lg font-bold text-slate-900">Event Unavailable</h1>
           <p className="text-sm text-slate-600">{errorMsg || 'This event could not be found.'}</p>
-          <div className="pt-2">
-            <Link to="/" className="btn-secondary text-xs">
-              Go to Home
-            </Link>
-          </div>
+          <p className="text-xs text-slate-400">
+            Please verify the event link with the organizer.
+          </p>
         </div>
       </div>
     );
