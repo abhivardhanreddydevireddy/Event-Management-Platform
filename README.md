@@ -1,22 +1,24 @@
-# EventCraft — Event Management & Registration Platform
+# EventCraft
 
-A full-stack, multi-tenant web application where organizations sign up, create events, build custom no-code landing pages and dynamic registration forms, manage free ticket categories and capacities, publish shareable public event URLs, and manage/export participant registrations from a dashboard.
-
----
-
-## Tech Stack & Rationale
-
-| Layer | Technology | Why Chosen |
-|---|---|---|
-| **Frontend** | React 18 (Vite), React Router, Tailwind CSS, Lucide Icons, Recharts, `qrcode.react` | Fast, clean SPA with zero SSR complexity; straightforward components and responsive utility styling. |
-| **Backend** | Python, FastAPI, Pydantic v2, SQLAlchemy 2.0, `bcrypt`, `PyJWT` | Clean type-safe REST APIs, automatic OpenAPI docs (`/docs`), strict server-side dependency injection for multi-tenant isolation. |
-| **Database** | **PostgreSQL** (`psycopg` v3 + `JSONB`) | Combines **relational integrity** (foreign keys, unique slugs/registration codes, ACID transactions with `SELECT ... FOR UPDATE` row locking to prevent ticket overbooking) with **flexible `JSONB` columns** for dynamic landing page sections, dynamic form schemas, and participant responses. |
-| **Testing** | `pytest` + FastAPI `TestClient` (`httpx`) | Fast automated verification of tenant isolation, ticket capacity limits, date cutoffs, dynamic form validation, CSV export, and admin moderation. |
-| **Email & Storage** | Python `smtplib` (SMTP sandbox or Gmail) + Local `uploads/` static storage | Zero external vendor lock-in; works out of the box locally with graceful console fallback when `SMTP_HOST` is blank. |
+EventCraft is a multi-tenant event management and free registration platform. Organizations can sign up, create events, put together a custom landing page without writing HTML, configure dynamic registration forms and ticket tiers, publish a public link, and track or export attendees from their dashboard.
 
 ---
 
-## Database Schema & ER Diagram
+## Tech Stack
+
+- **Frontend:** React 18, Vite, React Router, Tailwind CSS, `lucide-react`, `recharts`, `qrcode.react`.
+  Chose a standard React SPA with Vite over SSR because the dashboard and builders are heavily interactive client-side tools, and keeping the build static lets FastAPI serve it directly in production.
+- **Backend:** Python, FastAPI, Pydantic v2, SQLAlchemy 2.0, `bcrypt`, `PyJWT`, `httpx`.
+  FastAPI keeps request/response validation concise, gives Swagger docs at `/docs` out of the box, and makes server-side multi-tenant checks straightforward via route dependencies.
+- **Database:** PostgreSQL (`psycopg` v3).
+  Event ownership, unique slugs, and seat counts fit naturally in relational tables where `SELECT ... FOR UPDATE` prevents two visitors from grabbing the last ticket simultaneously. At the same time, `JSONB` columns hold each event's custom landing page layout, dynamic form schema, and submitted participant answers without requiring schema changes per event.
+- **Email & File Storage:** Resend HTTPS API (with SMTP fallback and console logging in local dev) and local static file storage under `backend/uploads/`.
+  Added Resend over HTTPS because free-tier cloud hosts (like Render) block outbound SMTP ports (`25`, `465`, `587`). Local file storage keeps setup zero-config while still validating file types and sizes.
+- **Tests:** `pytest` with FastAPI `TestClient`.
+
+---
+
+## Database Schema
 
 ```mermaid
 erDiagram
@@ -50,6 +52,7 @@ erDiagram
         string mode
         string venue
         string status
+        string takedown_reason
         datetime registration_start
         datetime registration_end
         int max_capacity
@@ -90,30 +93,36 @@ erDiagram
 
 ---
 
-## Local Setup Steps
+## Running Locally
 
 ### Prerequisites
-- **Python 3.11+** (tested on Python 3.14)
-- **Node.js 18+** & **npm**
-- **PostgreSQL 14+** running locally (or a free **Neon** / **Supabase** connection string)
+- Python 3.11+
+- Node.js 18+ and npm
+- PostgreSQL 14+ (or a hosted PostgreSQL URL from Neon / Supabase / Render)
 
-### 1. Create Database & Configure Environment
+### 1. Database & Environment Files
+
 Create a PostgreSQL database (for example `event_platform`):
+
 ```sql
 CREATE DATABASE event_platform;
 ```
 
-Copy the example environment files:
+Copy the example env files:
+
 ```bash
 cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
-Update `DATABASE_URL` in `backend/.env` with your PostgreSQL credentials (e.g. `postgresql+psycopg://postgres:yourpassword@localhost:5432/event_platform`).
 
-### 2. Backend Setup & Seed Data
+Edit `backend/.env` and update `DATABASE_URL` with your PostgreSQL credentials.
+
+### 2. Backend Setup
+
 ```bash
 cd backend
 python -m venv .venv
+
 # Windows PowerShell:
 .venv\Scripts\Activate.ps1
 # macOS/Linux:
@@ -123,70 +132,77 @@ pip install -r requirements.txt
 python seed.py
 uvicorn app.main:app --reload --port 8000
 ```
-API docs are available at `http://localhost:8000/docs`.
+
+API docs will be at `http://localhost:8000/docs`.
 
 ### 3. Frontend Setup
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+
 Open `http://localhost:5173`.
 
-### 4. Run Automated Tests (`pytest`)
+### 4. Running Tests
+
 ```bash
 cd backend
-.venv\Scripts\python.exe -m pytest -v
+pytest -v
 ```
-*(Optional: set `TEST_DATABASE_URL` to run the test suite directly against a dedicated PostgreSQL test database; otherwise it uses an isolated temporary database.)*
+
+By default, tests run against an isolated temporary SQLite database (via `JSONType` compatibility). Set `TEST_DATABASE_URL` if you want to run the suite against PostgreSQL instead.
 
 ---
 
-## Test Credentials (from `seed.py`)
+## Deploying to Render
 
-- **Organization Account:**
-  - Email: `team@apextech.org`
-  - Password: `DemoPass@123`
-- **Platform Admin Account (Bonus):**
-  - Login URL: `/admin/login`
-  - Email: `admin@eventcraft.com`
-  - Password: `AdminPass@123`
-- **Sample Published Public Event:**
-  - `/event/techfest-2027`
+The root `Dockerfile` and `render.yaml` build the React app and serve it directly from FastAPI on a single origin, alongside a managed PostgreSQL instance:
+
+1. Push the repository to GitHub.
+2. In Render, create a new **Blueprint** pointing to the repo (`render.yaml`).
+3. Add `RESEND_API_KEY` in the web service's environment settings if you want live confirmation emails on Render's free tier.
 
 ---
 
-## Features Completed
+## Test Credentials (`seed.py`)
 
-### Core Modules (1–9)
-- **1. Organization Registration & Auth:** Sign up (name, email, phone, password, logo, description), login, logout, bcrypt password hashing, JWT authentication, and server-side multi-tenant access control (`403 Forbidden` on cross-org access).
-- **2. Organization Dashboard:** Total events created, active published events, total registrations, upcoming vs. past events, recent registrations table, and quick create button.
-- **3. Event Creation:** Full event metadata (name, description, category, date, start/end time, online/offline/hybrid, venue, organizer details, contact info) and media (banner & logo).
-- **4. Landing Page Builder:** No-code editor with editable hero headings/highlights, all 7 section types (*About, Schedule, Speakers/Guests, Sponsors, Venue Details, FAQs, Contact*), add/remove/hide sections, up/down reordering, color/font/background customization, and full **Preview Mode** before publishing.
-- **5. Dynamic Registration Form Builder:** Add/remove/reorder fields, quick presets, mandatory/optional toggle, all required field types (`short_text`, `long_text`, `email`, `phone`, `number`, `dropdown`, `radio`, `checkbox`, `date`), custom options, and client + server validation.
-- **6. Ticket Categories & Capacity:** Multiple free ticket categories per event, per-category seat limits, overall event `max_capacity`, registration start/end dates, remaining seats shown publicly, and automatic lockouts with PostgreSQL row-level locking (`SELECT ... FOR UPDATE`).
-- **7. Publishing & Public Link:** Unique readable slugs (e.g., `/event/techfest-2027`), unauthenticated public access, publish/unpublish/close controls.
-- **8. Participant Registration:** Stores all dynamic responses in `JSONB`, generates unique registration ID (`EVT-YYYY-XXXXXX`), shows confirmation page, and sends confirmation email via SMTP (or logs cleanly in dev sandbox mode).
-- **9. Event Management Dashboard:** Per-event stats, category breakdown, participant list & full answer inspection modal, search by name/email/phone/ID, filter by ticket category & date range, CSV export, and full event lifecycle actions (edit, close, publish/unpublish, cancel, delete).
-
-### Bonus Features Completed
-- **Admin Panel (Module 10):** Separate `/admin` console to view platform stats, all organizations, all events, activate/deactivate organizations, and take down/restore events.
-- **Multiple Landing Page Templates:** 3 selectable layouts (`Classic`, `Modern Split`, `Minimal`).
-- **Drag-and-Drop Section Reordering** alongside up/down buttons.
-- **Event Media Extras:** Multiple gallery images and promotional video link.
-- **Form Builder Extras:** `file_upload` field type and custom validation rules (`minLength`, `maxLength`, `minValue`, `maxValue`).
-- **Downloadable QR Code Ticket** (`qrcode.react`) + printable pass on the confirmation page.
-- **Registrations-Over-Time Chart** (`recharts`) in the Event Management Dashboard.
-- **Automated `pytest` Suite** covering auth isolation, capacity limits, deadlines, form validation, CSV export, and admin moderation.
-
-### Features Skipped & Known Issues
-- **Cloud File Storage (S3/Cloudinary):** Implemented local persistent file storage under `backend/uploads/` for zero-config local setup; ephemeral cloud hosts (like Render free tier) would reset local uploads on redeploy unless connected to S3/Cloudinary.
-- **Alembic Migration Scripts:** Tables are automatically initialized via SQLAlchemy `Base.metadata.create_all` on startup for simple local setup (`alembic` is included in `requirements.txt` if schema migrations are needed later).
+- **Organization account:** `team@apextech.org` / `DemoPass@123`
+- **Platform admin (`/admin/login`):** `admin@eventcraft.com` / `AdminPass@123`
+- **Sample public event:** `/event/techfest-2027`
 
 ---
 
-## Assumptions Made
-1. Every registration belongs to a single chosen ticket category and all tickets are free.
-2. When `SMTP_HOST` is left blank in `.env`, registrations still succeed and confirmation emails are logged to the backend console instead of failing registration.
-3. If an event does not explicitly set `max_capacity`, the overall limit defaults to the sum of its ticket category quantities (or `100` on initial creation until edited).
-4. Participant name/email/phone for dashboard search and email confirmation are automatically extracted from matching fields in the dynamic `form_schema`.
+## What Was Built
+
+### Core Flow
+- **Organization auth & tenant isolation:** Sign up (name, email, phone, password, logo, description), login, logout, `bcrypt` hashing, JWT auth, and server-side ownership checks (`403` on cross-organization access).
+- **Organization dashboard:** Total events, active published events, total registrations, upcoming/past split, recent registrations table, and a quick create button.
+- **Event creation:** Full metadata (name, description, category, date, start/end time, online/offline/hybrid mode, venue, organizer info, contact details) plus banner and logo uploads.
+- **Landing page builder:** Editable hero heading/subheading/highlights, all 7 section types (About, Schedule, Speakers/Guests, Sponsors, Venue Details, FAQs, Contact Info), add/remove/hide/reorder controls, color/font/background customization, and a live preview mode before publishing.
+- **Dynamic registration form builder:** Quick-add presets, custom fields, mandatory toggle, all 9 base field types (`short_text`, `long_text`, `email`, `phone`, `number`, `dropdown`, `radio`, `checkbox`, `date`), custom options, and matching client + server validation.
+- **Ticketing & capacity:** Multiple free ticket categories per event, per-tier seat limits, overall `max_capacity`, registration start/end window, public remaining counts, and `SELECT ... FOR UPDATE` row locking to avoid overbooking.
+- **Publishing & public link:** Unique readable slugs (`/event/techfest-2027`), unauthenticated registration view with no organizer navbar, and publish/unpublish/close actions.
+- **Participant registration:** Saves dynamic responses in `JSONB`, issues a unique `EVT-YYYY-XXXXXX` code, shows a confirmation pass, and sends a confirmation email.
+- **Event management dashboard:** Per-event and per-category stats, participant detail modal, search (name, email, phone, ID), ticket/date filters, CSV export, and edit/close/publish/unpublish/cancel/delete actions.
+
+### Extras Added
+- **Platform admin console (`/admin`):** View platform-wide stats, activate/deactivate organizations, and take down or restore events.
+- **Multiple landing templates & drag-and-drop:** `Classic`, `Modern Split`, and `Minimal` layouts plus drag-and-drop section reordering.
+- **Media & form extras:** Event gallery images, promo video link, `file_upload` form field, and min/max length or numeric range rules.
+- **QR passes & analytics:** Downloadable QR ticket (`qrcode.react`), printable confirmation pass, and a registrations-over-time chart (`recharts`).
+- **Automated integration tests:** Covers tenant isolation, capacity/deadline limits, dynamic form validation, CSV export, Resend email delivery, and admin moderation.
+
+### Skipped & Known Limitations
+- **Cloud object storage (S3 / Cloudinary):** Files upload to `backend/uploads/` locally. On ephemeral cloud hosts like Render free tier, uploaded images are cleared when the container redeploys.
+- **Alembic migrations:** Tables are created on startup via `Base.metadata.create_all` for simplicity (`alembic` is installed in `requirements.txt` for future migrations).
+
+---
+
+## Assumptions
+
+1. All tickets are free and each registration selects one ticket category.
+2. When neither `RESEND_API_KEY` nor `SMTP_HOST` is configured, registrations still succeed and confirmation emails are logged to the backend console.
+3. If `max_capacity` is left blank on ticket updates, overall capacity falls back to the sum of the event's ticket category quantities (initial event creation defaults to `100` until edited).
+4. Participant `name`, `email`, and `phone` shown in dashboard search and used for email delivery are pulled from matching fields in the dynamic `form_schema`.

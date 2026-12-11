@@ -12,7 +12,6 @@ class Settings(BaseSettings):
     JWT_EXPIRE_MINUTES: int = 1440
 
     FRONTEND_URL: str = "http://localhost:5173"
-    BACKEND_URL: str = "http://localhost:8000"
 
     ADMIN_EMAIL: str = "admin@eventcraft.com"
     ADMIN_PASSWORD: str = "AdminPass@123"

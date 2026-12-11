@@ -8,7 +8,7 @@ from app.schemas import AdminLogin, AdminTakedownIn, AdminTokenOut
 from app.security import create_access_token, get_current_admin, verify_password
 
 
-router = APIRouter(prefix="/api/admin", tags=["Admin Panel (Bonus)"])
+router = APIRouter(prefix="/api/admin", tags=["Admin Panel"])
 
 
 @router.post("/login", response_model=AdminTokenOut)

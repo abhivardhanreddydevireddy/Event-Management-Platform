@@ -105,7 +105,7 @@ export default function RegistrationsTab({ event }) {
         </div>
       )}
 
-      {/* Bonus: Registrations Over Time Chart */}
+      {/* Registrations Over Time Chart */}
       {stats?.over_time?.length > 0 && (
         <div className="card p-4">
           <h3 className="mb-3 text-sm font-semibold text-slate-900">Registrations Over Time</h3>

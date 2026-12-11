@@ -13,7 +13,7 @@ const FIELD_TYPES = [
   { value: 'radio', label: 'Radio Buttons' },
   { value: 'checkbox', label: 'Checkboxes' },
   { value: 'date', label: 'Date' },
-  { value: 'file_upload', label: 'File Upload (Bonus)' },
+  { value: 'file_upload', label: 'File Upload' },
 ];
 
 const QUICK_PRESETS = [

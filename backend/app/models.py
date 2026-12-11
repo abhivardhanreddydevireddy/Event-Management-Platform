@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from sqlalchemy import (
     Boolean,
     Column,
@@ -50,7 +50,7 @@ class Event(Base):
     )
     slug = Column(String(180), unique=True, index=True, nullable=False)
 
-    # Core event details (Module 3)
+    # Core event details
     title = Column(String(200), nullable=False)
     description = Column(Text, nullable=False)
     category = Column(String(80), nullable=False)
@@ -63,20 +63,20 @@ class Event(Base):
     contact_email = Column(String(255), nullable=True)
     contact_phone = Column(String(40), nullable=True)
 
-    # Media (Module 3 + Bonus)
+    # Media
     banner_url = Column(String(500), nullable=True)
     logo_url = Column(String(500), nullable=True)
     gallery_urls = Column(JSONType, default=list, nullable=False)
     promo_video_url = Column(String(500), nullable=True)
 
-    # Publishing & capacity (Modules 6, 7, 9, 10)
+    # Publishing and capacity
     status = Column(String(30), default="draft", nullable=False, index=True)
     takedown_reason = Column(String(500), nullable=True)
     registration_start = Column(DateTime(timezone=True), nullable=True)
     registration_end = Column(DateTime(timezone=True), nullable=True)
     max_capacity = Column(Integer, nullable=True)
 
-    # Landing page & form builders (Modules 4 & 5)
+    # Landing page and form builders
     landing_page_config = Column(JSONType, default=dict, nullable=False)
     form_schema = Column(JSONType, default=list, nullable=False)
 

@@ -33,14 +33,8 @@ export function AuthProvider({ children }) {
     setOrganization(null);
   };
 
-  const refreshProfile = async () => {
-    const res = await api.get('/auth/me');
-    setOrganization(res.data);
-    return res.data;
-  };
-
   return (
-    <AuthContext.Provider value={{ organization, loading, login, logout, refreshProfile }}>
+    <AuthContext.Provider value={{ organization, loading, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

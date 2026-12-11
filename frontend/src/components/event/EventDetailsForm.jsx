@@ -267,7 +267,7 @@ export default function EventDetailsForm({ initialData, mode = 'create', onSaved
         <div className="grid gap-4 sm:grid-cols-2 pt-2">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
-              Promotional Video Link (Bonus, Optional)
+              Promotional Video Link (Optional)
             </label>
             <input
               type="url"
@@ -280,7 +280,7 @@ export default function EventDetailsForm({ initialData, mode = 'create', onSaved
 
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-700">
-              Additional Gallery Images (Bonus, Optional)
+              Additional Gallery Images (Optional)
             </label>
             <label className="btn-secondary cursor-pointer py-1.5 px-3 text-xs">
               <Upload className="h-3.5 w-3.5" />
